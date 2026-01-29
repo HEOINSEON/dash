@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 반 스마트 대시보드</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #f8fafc;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #2563eb, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .timetable-slot {
+            height: 12.5%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid #f1f5f9;
+            transition: all 0.3s ease;
+        }
+
+        .current-subject {
+            background-color: #eff6ff;
+            border-left: 8px solid #2563eb;
+            font-weight: 800;
+            color: #1e40af;
+            transform: scale(1.03);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+            z-index: 10;
+        }
+
+        .edit-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        .edit-container {
+            max-height: 90vh;
+            width: 95vw;
+            max-width: 1300px;
+            overflow-y: auto;
+        }
+
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            font-weight: 700;
+            border-radius: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .tab-active {
+            background-color: #2563eb;
+            color: white;
+        }
+    </style>
+</head>
+<body class="p-6 flex flex-col gap-6">
+
+    <!-- 상단 헤더 -->
+    <header class="flex justify-between items-center glass-card p-6">
+        <div class="flex items-center gap-6">
+            <div class="bg-blue-600 text-white px-5 py-4 rounded-3xl text-3xl font-black shadow-lg" id="header-date-box">01/16</div>
+            <div>
+                <h1 class="text-3xl font-extrabold text-slate-800" id="display-class-name">학급 대시보드</h1>
+                <p class="text-slate-500 font-semibold text-lg" id="full-date-display">2026년 1월 16일 금요일</p>
+            </div>
+        </div>
+
+        <div id="digital-clock" class="text-7xl font-black gradient-text tracking-tighter tabular-nums">00:00:00</div>
+
+        <div class="flex items-center gap-5">
+            <div class="glass-card px-8 py-3 border-2 border-red-50 flex flex-col items-center">
+                <span class="text-xs font-bold text-red-500 mb-1 tracking-widest uppercase" id="display-dday-title">D-Day</span>
+                <span class="text-4xl font-black text-red-600" id="display-dday-value">D-0</span>
+            </div>
+            <button onclick="toggleEditMode()" class="bg-slate-100 hover:bg-blue-100 p-5 rounded-3xl transition-all border border-slate-200">
+                <i class="fa-solid fa-pen-nib text-blue-600 text-2xl"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="flex-1 grid grid-cols-12 gap-6 overflow-hidden">
+        
+        <!-- 시간표 섹션 -->
+        <section class="col-span-3 glass-card flex flex-col overflow-hidden">
+            <div class="bg-blue-600 p-5 flex justify-between items-center">
+                <h2 class="text-xl font-bold text-white"><i class="fa-solid fa-clock mr-2"></i>오늘 시간표</h2>
+                <span id="display-weekday" class="bg-white/20 text-white px-4 py-1 rounded-full text-sm font-black">요일</span>
+            </div>
+            <div class="flex-1 flex flex-col text-xl" id="timetable-display"></div>
+        </section>
+
+        <!-- 급식 섹션 -->
+        <section class="col-span-5 glass-card flex flex-col overflow-hidden">
+            <div class="bg-orange-500 p-5">
+                <h2 class="text-xl font-bold text-white"><i class="fa-solid fa-utensils mr-2"></i>오늘의 급식</h2>
+            </div>
+            <div class="flex-1 p-8 flex flex-col items-center justify-center text-center">
+                <div class="bg-orange-50 w-28 h-28 rounded-full flex items-center justify-center mb-8 text-5xl shadow-inner border border-orange-100">🍱</div>
+                <div id="display-meal" class="text-4xl font-black leading-snug text-slate-700 whitespace-pre-line">
+                    급식 정보를 입력해주세요.
+                </div>
+            </div>
+        </section>
+
+        <!-- 알림장 및 격언 -->
+        <section class="col-span-4 flex flex-col gap-6">
+            <div class="flex-1 glass-card flex flex-col overflow-hidden">
+                <div class="bg-indigo-600 p-5">
+                    <h2 class="text-xl font-bold text-white"><i class="fa-solid fa-bullhorn mr-2"></i>알림장</h2>
+                </div>
+                <div class="p-6 space-y-4" id="display-todos"></div>
+            </div>
+            <div class="glass-card p-8 bg-gradient-to-br from-slate-800 to-slate-900 text-white shadow-xl relative overflow-hidden">
+                <i class="fa-solid fa-quote-left absolute top-4 left-4 text-white/10 text-6xl"></i>
+                <p class="text-xs opacity-50 mb-3 font-bold tracking-widest uppercase">Motivational Quote</p>
+                <p id="display-quote" class="text-2xl font-bold leading-tight relative z-10 italic">"오늘도 우리 반 파이팅!"</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 설정 모달 -->
+    <div id="edit-overlay" class="edit-overlay flex items-center justify-center p-4">
+        <div class="bg-white rounded-[2.5rem] p-10 edit-container shadow-2xl">
+            <div class="flex justify-between items-start mb-8 border-b pb-8">
+                <div>
+                    <h2 class="text-4xl font-black text-slate-800">대시보드 관리</h2>
+                    <p class="text-slate-500 text-lg mt-2 font-medium">시간표와 학급 정보를 관리하세요.</p>
+                </div>
+                <button onclick="saveAndClose()" class="bg-blue-600 text-white px-10 py-5 rounded-2xl font-black text-xl hover:bg-blue-700 shadow-xl transition-all active:scale-95">
+                    저장하고 나가기
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-12 gap-10">
+                <!-- 왼쪽: 시간표 관리 -->
+                <div class="col-span-7 space-y-8">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-2xl font-black text-slate-700">시간표 설정</h3>
+                        <div class="flex bg-slate-100 p-1 rounded-xl">
+                            <button onclick="switchTimetableTab('fixed')" id="tab-fixed" class="tab-btn tab-active">주간 고정</button>
+                            <button onclick="switchTimetableTab('today')" id="tab-today" class="tab-btn ml-1">오늘만 변경</button>
+                        </div>
+                    </div>
+
+                    <div id="view-fixed-timetable" class="grid grid-cols-5 gap-3 bg-slate-50 p-6 rounded-3xl border border-slate-200">
+                        <script>
+                            const days = ["월", "화", "수", "목", "금"];
+                            for(let d=1; d<=5; d++) {
+                                document.write(`
+                                    <div class="flex flex-col gap-2">
+                                        <div class="text-center font-black text-blue-600 mb-2">${days[d-1]}</div>
+                                        ${[1,2,3,4,5,6,7].map(p => `
+                                            <input type="text" id="fixed-tt-${d}-${p}" class="w-full p-3 text-sm border rounded-xl focus:ring-4 focus:ring-blue-100 outline-none font-bold" placeholder="${p}교시">
+                                        `).join('')}
+                                    </div>
+                                `);
+                            }
+                        </script>
+                    </div>
+
+                    <div id="view-today-timetable" class="hidden bg-blue-50 p-8 rounded-3xl border border-blue-200">
+                        <p class="text-blue-700 font-bold mb-4 text-center">오늘 하루만 바뀐 시간표를 입력하세요.</p>
+                        <div class="grid grid-cols-7 gap-4" id="today-tt-inputs"></div>
+                        <div class="mt-6 flex justify-center">
+                            <button onclick="resetTodayTimetable()" class="text-sm font-bold text-blue-600 underline">원래 시간표로 초기화</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 오른쪽: 기타 정보 -->
+                <div class="col-span-5 space-y-8">
+                    <div class="space-y-6">
+                        <h3 class="text-2xl font-black text-slate-700">기타 정보</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-black text-slate-500 mb-2">학급 명칭</label>
+                                <input type="text" id="input-class-name" class="w-full p-4 border rounded-2xl font-bold bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-black text-slate-500 mb-2">응원 한마디</label>
+                                <input type="text" id="input-quote" class="w-full p-4 border rounded-2xl font-bold bg-slate-50">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-black text-slate-500 mb-2">오늘의 급식</label>
+                            <textarea id="input-meal" rows="4" class="w-full p-5 border rounded-2xl font-bold bg-slate-50 leading-relaxed" placeholder="한 줄씩 입력"></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-black text-slate-500 mb-2">D-Day 제목</label>
+                                <input type="text" id="input-dday-title" class="w-full p-4 border rounded-2xl font-bold bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-black text-slate-500 mb-2">목표 날짜</label>
+                                <input type="date" id="input-dday-date" class="w-full p-4 border rounded-2xl font-bold bg-slate-50">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-black text-slate-500 mb-2">알림장</label>
+                            <div class="grid grid-cols-1 gap-2">
+                                <input type="text" class="todo-input w-full p-3 border rounded-xl font-bold bg-slate-50" placeholder="1. 중요한 내용">
+                                <input type="text" class="todo-input w-full p-3 border rounded-xl font-bold bg-slate-50" placeholder="2. 중요한 내용">
+                                <input type="text" class="todo-input w-full p-3 border rounded-xl font-bold bg-slate-50" placeholder="3. 중요한 내용">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let db = {
+            className: "우리 반 대시보드",
+            meal: "급식 정보를 입력하세요",
+            ddayTitle: "기말고사",
+            ddayDate: "2026-07-15",
+            quote: "어제보다 한 걸음 더 나아가는 오늘!",
+            todos: ["알림 내용을 입력하세요"],
+            timetables: {
+                1: ["", "", "", "", "", "", ""],
+                2: ["", "", "", "", "", "", ""],
+                3: ["", "", "", "", "", "", ""],
+                4: ["", "", "", "", "", "", ""],
+                5: ["", "", "", "", "", "", ""]
+            },
+            todayChanges: null,
+        };
+
+        function init() {
+            const saved = localStorage.getItem('class_dashboard_v5');
+            if (saved) db = JSON.parse(saved);
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (db.todayChanges && db.todayChanges.date !== todayStr) db.todayChanges = null;
+            renderAll();
+        }
+
+        function save() {
+            localStorage.setItem('class_dashboard_v5', JSON.stringify(db));
+            renderAll();
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('digital-clock').textContent = now.toTimeString().split(' ')[0];
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('full-date-display').textContent = now.toLocaleDateString('ko-KR', options);
+            document.getElementById('header-date-box').textContent = `${now.getMonth() + 1}/${now.getDate()}`;
+            
+            // --- 학교 시간 정밀 로직 (9:05 시작, 45분 수업, 10분 쉬는시간, 12:35~13:35 점심) ---
+            const h = now.getHours();
+            const m = now.getMinutes();
+            const nowMin = h * 60 + m;
+
+            const lesson = 45;
+            const rest = 10;
+            const start = 9 * 60 + 5; // 09:05
+
+            let currentPeriod = -1;
+
+            // 1~4교시 (점심시간 전)
+            for (let i = 0; i < 4; i++) {
+                let pStart = start + (i * (lesson + rest));
+                let pEnd = pStart + lesson;
+                if (nowMin >= pStart && nowMin < pEnd) {
+                    currentPeriod = i;
+                }
+            }
+
+            // 점심시간 체크 (12:35 ~ 13:35)
+            const lunchStart = 12 * 60 + 35;
+            const lunchEnd = 13 * 60 + 35;
+
+            // 5~7교시 (점심시간 후)
+            if (nowMin >= lunchEnd) {
+                for (let i = 4; i < 7; i++) {
+                    let pStart = lunchEnd + ((i - 4) * (lesson + rest));
+                    let pEnd = pStart + lesson;
+                    if (nowMin >= pStart && nowMin < pEnd) {
+                        currentPeriod = i;
+                    }
+                }
+            }
+            
+            renderTimetableDisplay(currentPeriod);
+        }
+
+        function renderTimetableDisplay(currentPeriod) {
+            const day = new Date().getDay();
+            const dayKey = (day === 0 || day === 6) ? 1 : day;
+            const todayStr = new Date().toISOString().split('T')[0];
+            
+            let subjects = (db.todayChanges && db.todayChanges.date === todayStr) 
+                ? db.todayChanges.subjects 
+                : db.timetables[dayKey] || [];
+
+            const container = document.getElementById('timetable-display');
+            const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
+            document.getElementById('display-weekday').textContent = dayNames[day] + "요일";
+
+            container.innerHTML = subjects.map((sub, i) => `
+                <div class="timetable-slot ${i === currentPeriod ? 'current-subject' : 'text-slate-600'}">
+                    <span class="w-12 text-xs font-black opacity-30 text-center">${i + 1}</span>
+                    <span class="flex-1 text-center pr-12 font-black">${sub || '-'}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderAll() {
+            document.getElementById('display-class-name').textContent = db.className;
+            document.getElementById('display-meal').textContent = db.meal;
+            document.getElementById('display-quote').textContent = `"${db.quote}"`;
+            document.getElementById('display-dday-title').textContent = db.ddayTitle;
+            
+            const target = new Date(db.ddayDate);
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+            document.getElementById('display-dday-value').textContent = diff === 0 ? "D-Day" : (diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`);
+            
+            const todoContainer = document.getElementById('display-todos');
+            todoContainer.innerHTML = db.todos.filter(t => t.trim() !== "").map(t => `
+                <div class="flex items-center gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100 shadow-sm font-black text-slate-700">
+                    <div class="w-3 h-3 rounded-full bg-blue-500 shadow-sm shadow-blue-200"></div> ${t}
+                </div>
+            `).join('');
+            updateClock();
+        }
+
+        function toggleEditMode() {
+            document.getElementById('edit-overlay').style.display = 'flex';
+            document.getElementById('input-class-name').value = db.className;
+            document.getElementById('input-meal').value = db.meal;
+            document.getElementById('input-dday-title').value = db.ddayTitle;
+            document.getElementById('input-dday-date').value = db.ddayDate;
+            document.getElementById('input-quote').value = db.quote;
+            const todoInputs = document.querySelectorAll('.todo-input');
+            todoInputs.forEach((input, i) => input.value = db.todos[i] || "");
+            for(let d=1; d<=5; d++) {
+                for(let p=1; p<=7; p++) {
+                    const el = document.getElementById(`fixed-tt-${d}-${p}`);
+                    if(el) el.value = db.timetables[d][p-1] || "";
+                }
+            }
+            renderTodayEditInputs();
+            switchTimetableTab('fixed');
+        }
+
+        function renderTodayEditInputs() {
+            const container = document.getElementById('today-tt-inputs');
+            const day = new Date().getDay();
+            const dayKey = (day === 0 || day === 6) ? 1 : day;
+            const todayStr = new Date().toISOString().split('T')[0];
+            const baseSubjects = (db.todayChanges && db.todayChanges.date === todayStr) ? db.todayChanges.subjects : db.timetables[dayKey];
+            container.innerHTML = baseSubjects.map((s, i) => `
+                <div class="flex flex-col gap-1">
+                    <span class="text-[10px] font-bold text-blue-400 ml-1">${i+1}교시</span>
+                    <input type="text" class="today-tt-input w-full p-3 border rounded-xl font-bold text-sm" value="${s}">
+                </div>
+            `).join('');
+        }
+
+        function switchTimetableTab(tab) {
+            const isFixed = tab === 'fixed';
+            document.getElementById('tab-fixed').className = `tab-btn ${isFixed ? 'tab-active' : ''}`;
+            document.getElementById('tab-today').className = `tab-btn ${!isFixed ? 'tab-active' : ''}`;
+            document.getElementById('view-fixed-timetable').className = isFixed ? 'grid grid-cols-5 gap-3 bg-slate-50 p-6 rounded-3xl border border-slate-200' : 'hidden';
+            document.getElementById('view-today-timetable').className = !isFixed ? 'block bg-blue-50 p-8 rounded-3xl border border-blue-200' : 'hidden';
+        }
+
+        function resetTodayTimetable() {
+            db.todayChanges = null;
+            renderTodayEditInputs();
+        }
+
+        function saveAndClose() {
+            db.className = document.getElementById('input-class-name').value;
+            db.meal = document.getElementById('input-meal').value;
+            db.ddayTitle = document.getElementById('input-dday-title').value;
+            db.ddayDate = document.getElementById('input-dday-date').value;
+            db.quote = document.getElementById('input-quote').value;
+            db.todos = Array.from(document.querySelectorAll('.todo-input')).map(i => i.value);
+            for(let d=1; d<=5; d++) {
+                db.timetables[d] = [];
+                for(let p=1; p<=7; p++) db.timetables[d].push(document.getElementById(`fixed-tt-${d}-${p}`).value);
+            }
+            const todayInputs = document.querySelectorAll('.today-tt-input');
+            if (todayInputs.length > 0) {
+                const todaySubjects = Array.from(todayInputs).map(i => i.value);
+                const day = new Date().getDay();
+                const dayKey = (day === 0 || day === 6) ? 1 : day;
+                if (JSON.stringify(todaySubjects) !== JSON.stringify(db.timetables[dayKey])) {
+                    db.todayChanges = { date: new Date().toISOString().split('T')[0], subjects: todaySubjects };
+                } else {
+                    db.todayChanges = null;
+                }
+            }
+            save();
+            document.getElementById('edit-overlay').style.display = 'none';
+        }
+
+        init();
+        setInterval(updateClock, 1000);
+    </script>
+</body>
+</html>
